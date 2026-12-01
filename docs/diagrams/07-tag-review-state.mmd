@@ -1,0 +1,39 @@
+%% 攝影作品 AI 整理系統：標籤審核狀態圖
+%% Sources: REQ-004, REQ-005 / US-004, US-005 / UC-003
+stateDiagram-v2
+    state "AI 分析候選" as ai_candidate
+    state "待確認" as pending
+    state "已確認" as confirmed
+    state "已拒絕" as rejected
+    state "使用者自訂標籤" as custom
+    state "新分析版本候選" as new_candidate
+
+    [*] --> ai_candidate: AI 產生類別、文字與信心分數
+    ai_candidate --> pending: 結構與安全規則驗證通過，未知詞彙待確認
+    ai_candidate --> [*]: 輸出無效或違反人物描述限制
+
+    pending --> confirmed: 接受 AI 建議
+    pending --> confirmed: 修改後保存
+    pending --> rejected: 拒絕 AI 建議
+    rejected --> pending: 使用者重新考慮
+
+    [*] --> custom: 使用者新增帳號私有創作語彙
+    custom --> confirmed: 保存為自訂且人工確認
+
+    confirmed --> confirmed: 編輯已確認標籤
+    confirmed --> new_candidate: 背景重新分析
+    new_candidate --> pending: 另存為待確認候選
+    new_candidate --> confirmed: 不覆寫既有人工結果
+
+    confirmed --> [*]: 使用者明確移除標籤
+    rejected --> [*]: 清除拒絕紀錄或刪除照片
+
+    note right of pending
+      顯示標籤類別、來源、信心分數與待確認狀態。
+      v1 同義詞映射至穩定標準 ID，不自動擴充全域詞庫。
+    end note
+
+    note right of confirmed
+      人工接受、修改或新增的結果優先；
+      背景工作不得無提示覆寫。
+    end note

@@ -1,0 +1,35 @@
+%% 攝影作品 AI 整理系統：部分失敗與安全重試流程圖
+%% Sources: REQ-003, REQ-012, NFR-003, NFR-004 / US-003, US-012 / UC-002, UC-010
+flowchart TD
+    detected["偵測單張照片處理失敗"] --> preserve["保留同批成功照片與既有人工確認資料"]
+    preserve --> classify{"失敗發生在哪個階段？"}
+
+    classify -- "上傳前驗證" --> validation["顯示批次超量，或空檔、損壞、<br/>格式、MIME、大小、權限原因"]
+    classify -- "傳輸／儲存" --> uploadFailure["標示上傳失敗"]
+    classify -- "AI 分析" --> analysisFailure["標示分析失敗或部分完成"]
+    classify -- "批次編修／刪除" --> mutationFailure["回報成功、略過與失敗數量"]
+
+    validation --> retryable{"錯誤是否可直接重試？"}
+    uploadFailure --> retryable
+    analysisFailure --> retryable
+    mutationFailure --> retryable
+
+    retryable -- "永久性" --> actionRequired["不自動重試；說明需採取的動作<br/>例如重新選取修復後檔案"]
+    retryable -- "暫時性" --> autoRetry{"總嘗試是否少於 4 次？"}
+    autoRetry -- "是" --> backoff["等待 30 秒／2 分鐘／10 分鐘＋抖動<br/>較長 Retry-After 優先"]
+    backoff --> protect
+    autoRetry -- "否" --> showReason["顯示失敗階段、原因與人工重試影響"]
+    showReason --> select["使用者只選取失敗項目"]
+    select --> reuse["建立新 execution<br/>沿用照片 ID、版本語意與冪等保護"]
+    reuse --> protect["鎖定已確認標籤與章節關聯<br/>避免無提示覆寫"]
+    protect --> rerun["只重做失敗或缺少的階段"]
+    rerun --> result{"重試是否成功？"}
+
+    result -- "是" --> update["更新真實狀態並保留人工結果"]
+    result -- "否" --> record["保存最新錯誤<br/>維持失敗或部分完成"]
+    record --> retryable
+
+    update --> done([完成])
+    actionRequired --> done
+
+    rerun -. "逾時與保留政策" .-> policy["完成上傳 2 分鐘；單張衍生與 AI 各 3 分鐘<br/>匯出 15 分鐘；刪除／補償 10 分鐘<br/>詳細失敗資料保留 30 天且 payload 不含敏感內容"]

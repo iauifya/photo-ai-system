@@ -1,0 +1,38 @@
+%% 攝影作品 AI 整理系統：章節推薦與確認流程圖
+%% Sources: REQ-008, REQ-009 / US-008, US-009 / UC-006, UC-007
+flowchart TD
+    start([開始章節策展]) --> chooseAlbum["選擇攝影集與照片"]
+    chooseAlbum --> hasChapter{"攝影集是否至少有一個章節？"}
+
+    hasChapter -- "否" --> define["建立章節<br/>輸入名稱與敘事描述"]
+    define --> validateChapter{"章節資料是否有效？"}
+    validateChapter -- "否" --> fixChapter["修正必填欄位或版本衝突"]
+    fixChapter --> define
+    validateChapter -- "是" --> prepare
+    hasChapter -- "是" --> prepare["組合照片已確認標籤、<br/>可用 AI 分析與最新章節描述"]
+
+    prepare --> rank["AI 僅在所選攝影集內排序章節"]
+    rank --> validateResult{"推薦結果是否有效？"}
+    validateResult -- "否" --> error["捨棄不存在或無效候選<br/>顯示失敗並允許重試"]
+    error --> rank
+    validateResult -- "是" --> candidates["保存最多三個待確認候選<br/>包含理由與信心分數"]
+
+    candidates --> confidence{"候選信心是否偏低？"}
+    confidence -- "是" --> warning["標示需人工判斷<br/>不補造高信心結果"]
+    confidence -- "否" --> review["攝影師比較候選"]
+    warning --> review
+
+    review --> action{"攝影師的決定"}
+    action -- "接受一個候選" --> assign["建立照片與章節關聯"]
+    action -- "拒絕候選" --> reject["標記拒絕<br/>不影響照片或其他候選"]
+    action -- "稍後決定" --> hold["維持待確認<br/>不建立關聯"]
+
+    assign --> changed{"章節描述之後是否變更？"}
+    reject --> finish([完成])
+    hold --> finish
+    changed -- "否" --> finish
+    changed -- "是" --> stale["舊推薦標記可能過期"]
+    stale --> rerun{"使用者是否要求重新產生？"}
+    rerun -- "是" --> prepare
+    rerun -- "否" --> finish
+

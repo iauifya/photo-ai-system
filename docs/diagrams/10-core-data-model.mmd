@@ -1,0 +1,117 @@
+%% 攝影作品 AI 整理系統：核心資料關聯圖
+%% Sources: 01-natural-language-requirements.md §7 / REQ-001～REQ-013
+%% Entity mapping: USER=使用者, PHOTO=照片, TAG=標籤, PHOTO_TAG=照片標籤
+%% LOCATION=地點, ALBUM=攝影集, CHAPTER=章節, CHAPTER_RECOMMENDATION=章節推薦, EXPORT_JOB=匯出工作
+erDiagram
+    USER ||--o{ PHOTO : "擁有"
+    USER ||--o{ TAG : "建立自訂標籤"
+    USER ||--o{ ALBUM : "建立"
+    USER ||--o{ EXPORT_JOB : "要求匯出"
+    USER ||--o{ DELETION_TOMBSTONE : "保有最小刪除證據"
+
+    PHOTO ||--o{ PHOTO_TAG : "具有"
+    PHOTO ||--o{ ANALYSIS_VERSION : "產生分析版本"
+    TAG ||--o{ PHOTO_TAG : "套用至"
+    PHOTO o|--o| LOCATION : "記錄地點"
+
+    ALBUM ||--o{ CHAPTER : "包含"
+    CHAPTER }o--o{ PHOTO : "收錄"
+    PHOTO ||--o{ CHAPTER_RECOMMENDATION : "取得候選"
+    CHAPTER ||--o{ CHAPTER_RECOMMENDATION : "被推薦"
+    EXPORT_JOB }o--o{ PHOTO : "匯出 metadata"
+
+    USER {
+        string id PK
+        string account_identity
+        datetime created_at
+    }
+
+    PHOTO {
+        string id PK
+        string user_id FK
+        string original_filename
+        string media_type
+        string object_reference
+        datetime captured_at
+        datetime uploaded_at
+        string analysis_status
+    }
+
+    TAG {
+        string id PK
+        string owner_user_id FK
+        string name
+        string category
+        string vocabulary_source
+        string vocabulary_version
+        boolean deprecated
+    }
+
+    PHOTO_TAG {
+        string photo_id FK
+        string tag_id FK
+        string result_source
+        float confidence
+        string review_status
+    }
+
+    LOCATION {
+        string photo_id PK, FK
+        string display_name
+        float latitude
+        float longitude
+        string location_source
+        string provider
+        datetime lookup_at
+    }
+
+    ALBUM {
+        string id PK
+        string user_id FK
+        string name
+        datetime created_at
+    }
+
+    CHAPTER {
+        string id PK
+        string album_id FK
+        string name
+        string narrative_description
+        int display_order
+    }
+
+    CHAPTER_RECOMMENDATION {
+        string id PK
+        string photo_id FK
+        string chapter_id FK
+        int rank
+        string reason
+        float confidence
+        string review_status
+    }
+
+    EXPORT_JOB {
+        string id PK
+        string user_id FK
+        string export_format
+        string schema_version
+        string job_status
+        datetime created_at
+    }
+
+    ANALYSIS_VERSION {
+        string id PK
+        string photo_id FK
+        string model_id
+        string schema_version
+        string vocabulary_version
+        string job_status
+    }
+
+    DELETION_TOMBSTONE {
+        string id PK
+        string user_id FK
+        string deleted_resource_id
+        datetime confirmed_at
+        datetime expires_at
+    }

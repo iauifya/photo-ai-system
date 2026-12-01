@@ -1,0 +1,61 @@
+%% 攝影作品 AI 整理系統：上傳與分析狀態圖
+%% Sources: REQ-002, REQ-003, REQ-012 / US-002, US-003, US-012 / UC-002, UC-010
+stateDiagram-v2
+    [*] --> validating: 使用者選取照片
+
+    state "待驗證" as validating
+    state "驗證失敗" as validation_failed
+    state "待上傳" as upload_ready
+    state "上傳中" as uploading
+    state "上傳失敗" as upload_failed
+    state "已保存" as stored
+    state "等待分析" as queued
+    state "分析中" as analyzing
+    state "分析完成" as completed
+    state "部分完成" as partial
+    state "分析失敗" as analysis_failed
+    state "刪除中" as deleting
+    state "已刪除" as deleted
+
+    validating --> validation_failed: 批次超量，或檔案空白／損壞／內容矛盾
+    validation_failed --> validating: 重新選取符合規則的批次
+    validating --> upload_ready: JPEG、PNG、WebP 且每批不超過 100 張
+
+    upload_ready --> uploading: 開始上傳
+    uploading --> upload_failed: 傳輸或儲存失敗
+    upload_failed --> uploading: 使用原冪等鍵重試
+    uploading --> stored: 原圖與照片紀錄保存成功
+
+    stored --> queued: 建立背景分析工作
+    queued --> analyzing: 工作服務取得任務
+    queued --> queued: 暫時無工作資源，保持等待
+    analyzing --> completed: 六類結果通過驗證
+    analyzing --> partial: 只有部分類別成功
+    analyzing --> analysis_failed: 服務失敗或輸出無效
+    partial --> analyzing: 只重試缺少或失敗部分
+    analysis_failed --> analyzing: 沿用照片 ID 重試
+
+    stored --> deleting: 使用者確認刪除
+    queued --> deleting: 使用者確認刪除並取消待處理工作
+    completed --> deleting: 使用者確認刪除
+    partial --> deleting: 使用者確認刪除
+    analysis_failed --> deleting: 使用者確認刪除
+    deleting --> deleted: 原圖、衍生檔與相關資料移除
+    deleting --> deleting: 部分移除失敗，維持不可存取並補償重試
+    deleted --> [*]
+
+    note right of validation_failed
+      批次超量是批次層級錯誤，
+      空檔、損壞、格式、MIME 或副檔名矛盾是檔案層級；
+      合法同批項目可繼續，無效物件 24 小時內清除。
+    end note
+
+    note right of completed
+      分析完成不代表 AI 標籤已確認；
+      標籤仍進入人工審核狀態。
+    end note
+
+    note right of deleting
+      立即阻擋查詢、下載、匯出與新工作；
+      R2 內容目標 24 小時內清除，最小墓碑保留 30 天。
+    end note
